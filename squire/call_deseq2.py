@@ -1,7 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 ############MODULES#########################
-from __future__ import print_function,division
 import sys
 import os
 import errno
@@ -17,7 +16,6 @@ import tempfile
 from collections import defaultdict #for dictionary
 import glob
 import re
-from six import itervalues
 import shutil
 
 def write_Rscript(outfilepath):
@@ -177,7 +175,7 @@ dev.off()
 
 sampleDists <- dist(t(assay(vsd)))
 sampleDistMatrix <- as.matrix(sampleDists)
-rownames(sampleDistMatrix) <- paste(vsd$condition, vsd$type, sep="-")
+rownames(sampleDistMatrix) <- paste(vsd$condition, colnames(vsd), sep="-")
 colnames(sampleDistMatrix) <- NULL
 colors <- colorRampPalette( rev(brewer.pal(9, "Blues")) )(255)
 

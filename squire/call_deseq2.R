@@ -1,5 +1,8 @@
-source("https://bioconductor.org/biocLite.R")
-biocLite("DESeq2")
+# biocLite() was removed from Bioconductor (>= 3.8 / R >= 3.6); use BiocManager.
+if (!requireNamespace("BiocManager", quietly = TRUE))
+    install.packages("BiocManager")
+if (!requireNamespace("DESeq2", quietly = TRUE))
+    BiocManager::install("DESeq2")
 library("DESeq2")
 library("BiocParallel")
 register(MulticoreParam(4))

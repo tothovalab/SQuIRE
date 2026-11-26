@@ -21,3 +21,25 @@ $RECYCLE.BIN/
 # =========================
 # Operating System Files
 # =========================
+.DS_Store
+
+# =========================
+# Python
+# =========================
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.egg
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+pip-wheel-metadata/
+.pytest_cache/
+
+# =========================
+# Local validation data (large; not tracked)
+# =========================
+data/

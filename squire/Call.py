@@ -1,24 +1,17 @@
 #!/usr/bin/env python
 
 ############MODULES#########################
-from __future__ import print_function,division
 import sys
 import os
-import errno
 import argparse #module that passes command-line arguments into script
 from datetime import datetime
-import operator #for doing operations on tuple
-from operator import itemgetter
-import subprocess as sp
-from subprocess import Popen, PIPE,STDOUT
-import io
 import tempfile
 from collections import defaultdict #for dictionary
 import glob
 import re
-from six import itervalues
-import call_deseq2
-import call_deseq2_prefilter
+from squire import call_deseq2
+from squire import call_deseq2_prefilter
+from squire.utils import run, run_shell, make_dir
 import shutil
 
 
@@ -54,21 +47,10 @@ def make_tempfile(basename, step, outfolder):
 def filter_files(file_in,file_out, string, column):
     command = "'$" + str(column) + "==" + '"' + string + '"'+ "'"
     pastecommandlist = ["awk", "-v", "OFS='\\t'",command,file_in, ">", file_out]
-    pastecommand = " ".join(pastecommandlist)
-    sp.check_call(["/bin/sh","-c",pastecommand])
+    run_shell(" ".join(pastecommandlist))
 
 def rename_file(oldname,newname):
     shutil.move(oldname, newname)
-
-def make_dir(path):
-    try:
-        original_umask = os.umask(0)
-        os.makedirs(path, 0770)
-    except OSError as exception:
-        if exception.errno != errno.EEXIST:
-            raise
-    finally:
-        os.umask(original_umask)
 
 def get_basename(filepath):
         filename = os.path.basename(filepath)
@@ -144,11 +126,11 @@ def create_TE_dict(infilepath,sample_count_dict,threshold):
                 conf_dict[(TE_ID,strand)].append(conf)
                 count_dict[(TE_ID,strand)].append(count)
     
-    for TE_tuple,conf_list in conf_dict.iteritems():
+    for TE_tuple,conf_list in conf_dict.items():
         mean_conf=sum(conf_list)/len(conf_list)
         if mean_conf <= threshold:
             sample_count_dict.pop(TE_tuple, None)
-    for TE_tuple,TEcount_list in count_dict.iteritems():
+    for TE_tuple,TEcount_list in count_dict.items():
         TEcount_list=TEcount_list = [int(i) for i in TEcount_list]
         mean_count=sum(TEcount_list)/len(TEcount_list)
         if mean_count <= 5:
@@ -194,16 +176,7 @@ def create_rscript(count_table,coldata,outfolder,output_format,projectname,verbo
 
 
     Rcommandlist = ["Rscript", r_script, count_table,coldata,outfolder,projectname,pthreads,condition1,condition2,str(label_no)]
-    Rcommand = " ".join(Rcommandlist)
-    sp.check_call(["/bin/sh","-c",Rcommand])
-
-    # if output_format=="html":
-    #     render_command="rmarkdown::render('" + r_script + "')"
-    # elif output_format == "pdf":
-    #     render_command="rmarkdown::render('" + r_script + "', 'pdf_document')"
-    # Rcommandlist = ["R","-e", render_command]
-    # Rcommand = " ".join(Rcommandlist)
-    # sp.check_call(["/bin/sh","-c",Rcommand])
+    run(Rcommandlist)
 
     os.unlink(r_script)
 
@@ -254,7 +227,7 @@ def main(**kwargs):
         print("Script start time is:" + str(CallTime) + '\n', file = sys.stderr)# Prints Call time
         print("Script Arguments" + '\n' + "=================", file = sys.stderr)
         args_dict = vars(args)
-        for option,arg in args_dict.iteritems():
+        for option,arg in args_dict.items():
             print(str(option) + "=" + str(arg), file = sys.stderr) #prints all arguments to std err
         print("\n", file = sys.stderr)
     if os.path.isfile(outfolder):
@@ -305,7 +278,7 @@ def main(**kwargs):
         header_list = ["gene_id"] + sample_list
         header = "\t".join(header_list)
         DEfile.writelines(header + "\n")
-        for gene_key,sample_dict in count_dict.iteritems():
+        for gene_key,sample_dict in count_dict.items():
             if type(gene_key) is tuple:
                 gene=",".join(gene_key)
             else:
@@ -318,7 +291,7 @@ def main(**kwargs):
                     count_list.append("0")
             countline = "\t".join(count_list)
             DEfile.writelines(gene + "\t" + countline + "\n")
-        for TE_key,sample_dict in TE_dict.iteritems():
+        for TE_key,sample_dict in TE_dict.items():
             if subfamily:
                 TE_out = TE_key
             else:

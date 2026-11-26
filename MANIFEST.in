@@ -1,2 +1,5 @@
 include README.md
-recursive-include software/*
+include LICENSE
+include requirements.txt
+recursive-include squire/software *
+include squire/call_deseq2.R

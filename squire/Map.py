@@ -1,40 +1,23 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 ############MODULES#########################
-from __future__ import print_function,division
 import sys
 import os
-import errno
 import argparse #module that passes command-line arguments into script
 from datetime import datetime
-import operator #for doing operations on tuple
-from operator import itemgetter
-import subprocess as sp
-from subprocess import Popen, PIPE,STDOUT
-import io
 import tempfile
 #for creating interval from start
 from collections import defaultdict #for dictionary
 import glob
 import re
-from six import itervalues
 import textwrap
 import shutil
+from squire.utils import run, run_shell, make_dir
 
 ####### FUNCTIONS ##############################
 def isempty(filepath):
     if os.path.getsize(filepath) == 0:
         raise Exception(filepath + " is empty")
-
-def make_dir(path):
-    try:
-        original_umask = os.umask(0)
-        os.makedirs(path, 0770)
-    except OSError as exception:
-        if exception.errno != errno.EEXIST:
-            raise
-    finally:
-        os.umask(original_umask)
 
 def get_basename(filepath):
         filename = os.path.basename(filepath)
@@ -66,9 +49,7 @@ def rename_file(oldname,newname):
 
 
 def combine_files(file1,file2,outfile,debug):
-    catcommand_list = ["cat", file1, file2, ">", outfile] #combines multi_aligned reads
-    catcommand = " ".join(catcommand_list)
-    sp.check_call(["/bin/sh","-c",catcommand])
+    run(["cat", file1, file2], stdout=outfile) #combines multi_aligned reads
 
     if not debug:
         os.unlink(file1)
@@ -128,18 +109,17 @@ def align_paired(fastq1,fastq2,pthreads,trim3,index,outfile,gtf,gzip,prefix,read
         outputs = [ """--outFileNamePrefix""", prefix, """--outSAMtype""", "BAM Unsorted", "--outSAMattributes", "All","--outSAMstrandField", "intronMotif", "--outSAMattrIHstart", "0"]
 
         STARcommand_list = ["STAR","""--runThreadN""",str(pthreads)] + trim + multi_align + single_reads + discordant + inputs + outputs + add_options
-        STARcommand=" ".join(STARcommand_list)
-        sp.check_call(["/bin/sh", "-c", STARcommand])
+        # STAR options include multi-word list elements (e.g. "BAM Unsorted"),
+        # so this must go through the shell to preserve word-splitting.
+        run_shell(" ".join(STARcommand_list))
 
         STAR_output = prefix + "Aligned.out.bam"
 
-        sortcommand_list = ["samtools", "sort", "-@",str(pthreads), STAR_output, prefix]
-        sortcommand = " ".join(sortcommand_list)
-        sp.check_call(["/bin/sh", "-c", sortcommand])
+        # Modern samtools (>=1.3) requires -o for the output file; the old
+        # positional "prefix" form (produced <prefix>.bam) was removed.
+        run(["samtools", "sort", "-@", str(pthreads), "-o", outfile, STAR_output])
 
-        indexcommand_list = ["samtools", "index", outfile]
-        indexcommand = " ".join(indexcommand_list)
-        sp.check_call(["/bin/sh", "-c", indexcommand])   
+        run(["samtools", "index", outfile])   
 
         os.unlink(STAR_output)
         os.unlink(prefix + "Log.out")
@@ -171,18 +151,17 @@ def align_unpaired(fastq,pthreads,trim3,index,outfile,gtf,gzip,prefix,read_lengt
         outputs = [ """--outFileNamePrefix""", prefix, """--outSAMtype""", "BAM Unsorted", "--outSAMattributes", "All","--outSAMstrandField", "intronMotif", "--outSAMattrIHstart", "0"]
 
         STARcommand_list = ["STAR","""--runThreadN""",str(pthreads)] + trim + multi_align + inputs + outputs + add_options
-        STARcommand=" ".join(STARcommand_list)
-        sp.check_call(["/bin/sh", "-c", STARcommand])
+        # STAR options include multi-word list elements (e.g. "BAM Unsorted"),
+        # so this must go through the shell to preserve word-splitting.
+        run_shell(" ".join(STARcommand_list))
         STAR_output = prefix + "Aligned.out.bam"
 
-        sortcommand_list = ["samtools", "sort", "-@",str(pthreads), STAR_output, prefix]
-        sortcommand = " ".join(sortcommand_list)
-        sp.check_call(["/bin/sh", "-c", sortcommand])
+        # Modern samtools (>=1.3) requires -o for the output file; the old
+        # positional "prefix" form (produced <prefix>.bam) was removed.
+        run(["samtools", "sort", "-@", str(pthreads), "-o", outfile, STAR_output])
 
 
-        indexcommand_list = ["samtools", "index", outfile]
-        indexcommand = " ".join(indexcommand_list)
-        sp.check_call(["/bin/sh", "-c", indexcommand])        
+        run(["samtools", "index", outfile])        
 
         os.unlink(STAR_output)
         # os.unlink(prefix + "Log.out")
@@ -190,9 +169,7 @@ def align_unpaired(fastq,pthreads,trim3,index,outfile,gtf,gzip,prefix,read_lengt
         rename_file(prefix + "Log.final.out",prefix +".log")
 
 def get_header(bamfile,headerfile):
-    samtoolscommand_list = ["samtools","view","-H", bamfile, ">",headerfile]
-    samtoolscommand = " ".join(samtoolscommand_list)
-    sp.check_call(["/bin/sh", "-c", samtoolscommand])
+    run(["samtools","view","-H", bamfile], stdout=headerfile)
 
 def mask_reads(infile,extra,chrom_list,basename,outfolder,pthreads,debug):
     read_dict={}
@@ -219,22 +196,14 @@ def mask_reads(infile,extra,chrom_list,basename,outfolder,pthreads,debug):
 
     for chrom in chrom_list:
         search="""'"""+ '$3 ~ /' + chrom + '/' + """'"""
-        dupe_command_list = ["samtools","view",infile,chrom, ">", ectopic_alignments] #skips lines if the read has already appeared in the file
-        dupe_command = " ".join(dupe_command_list)
-        sp.check_call(["/bin/sh", "-c", dupe_command])
+        run(["samtools","view",infile,chrom], stdout=ectopic_alignments) #skips lines if the read has already appeared in the file
 
-        awkcommand_list = ["samtools","view",  infile,  ">",sam_temp] #writes lines in combined_tempfile that are not in unique_tempfile2 -> duplicates
-        awkcommand = " ".join(awkcommand_list)
-        sp.check_call(["/bin/sh","-c",awkcommand])
+        run(["samtools","view", infile], stdout=sam_temp) #writes lines in combined_tempfile that are not in unique_tempfile2 -> duplicates
 
+        # awk program (single-quoted) is preserved via the shell; append/redirect.
+        run_shell(" ".join(["awk", """'FNR==NR{a[$1]++;next}a[$1]'""", ectopic_alignments, sam_temp,  ">>", ectopic_reads])) #writes lines in combined_tempfile that are not in unique_tempfile2 -> duplicates
 
-        awkcommand_list = ["awk", """'FNR==NR{a[$1]++;next}a[$1]'""", ectopic_alignments, sam_temp,  ">>", ectopic_reads] #writes lines in combined_tempfile that are not in unique_tempfile2 -> duplicates
-        awkcommand = " ".join(awkcommand_list)
-        sp.check_call(["/bin/sh","-c",awkcommand])
-
-        awkcommand_list = ["awk", """'FNR==NR{a[$1]++;next}!a[$1]'""",  ectopic_alignments, sam_temp,  ">", nonectopic_reads] #writes lines in combined_tempfile that are not in unique_tempfile2 -> duplicates
-        awkcommand = " ".join(awkcommand_list)
-        sp.check_call(["/bin/sh","-c",awkcommand])
+        run_shell(" ".join(["awk", """'FNR==NR{a[$1]++;next}!a[$1]'""",  ectopic_alignments, sam_temp,  ">", nonectopic_reads])) #writes lines in combined_tempfile that are not in unique_tempfile2 -> duplicates
         if not debug:
             os.unlink(ectopic_alignments)
 
@@ -284,7 +253,7 @@ def main(**kwargs):
         print(os.path.basename(__file__) + '\n', file = sys.stderr) #prints script name to std err
         print("Script Arguments" + '\n' + "=================", file = sys.stderr)
         args_dict = vars(args)
-        for option,arg in args_dict.iteritems():
+        for option,arg in args_dict.items():
             print(str(option) + "=" + str(arg), file = sys.stderr) #prints all arguments to std err
         print("\n", file = sys.stderr)
 
@@ -317,7 +286,7 @@ def main(**kwargs):
 
     if extra:
         extra_fapath = outfolder + "/" + get_basename(extra) +  ".fa"
-        extra_fa=open(extra_fapath,'wb')
+        extra_fa=open(extra_fapath,'w')
         if verbosity:
             print("Making fasta file from extra file" + "\n", file = sys.stderr)
 
@@ -362,7 +331,7 @@ def main(**kwargs):
 
                 seq_dict[chrom] += sequence + buffer_sequence
 
-        for chrom, sequence in seq_dict.iteritems():
+        for chrom, sequence in seq_dict.items():
             extra_fa.writelines(">" + chrom + "\n")
             new_chromseq = textwrap.fill(seq_dict[chrom],50)
             extra_fa.writelines(new_chromseq + "\n")

@@ -1,30 +1,17 @@
 #!/usr/bin/env python
 
 ############MODULES #################
-from __future__ import print_function,division
 import sys
 import os
-import errno
 import argparse #module that passes command-line arguments into script
 from datetime import datetime
-import subprocess as sp
-from pyfaidx import Fasta
 import tempfile
 from collections import defaultdict
 import glob
 import re
-from fnmatch import fnmatch, fnmatchcase
+from fnmatch import fnmatch
+from squire.utils import make_dir
 ###################################################
-def make_dir(path):
-    try:
-        original_umask = os.umask(0)
-        os.makedirs(path, 0770)
-    except OSError as exception:
-        if exception.errno != errno.EEXIST:
-            raise
-    finally:
-        os.umask(original_umask)
-
 def get_basename(filepath):
         filename = os.path.basename(filepath)
         filebase = os.path.splitext(filename)[0]
@@ -53,7 +40,7 @@ def uniqify_name(name_list, idfun=None):
     name=",".join(result)
     return name
 
-def dict_col(group,colno,column_list,entries_list,name_list): #add group column and names to be put into dictionary
+def dict_col(group,colno,column_list,entries_list,name_list,regex_list): #add group column and names to be put into dictionary
             column_list.append(colno)
             entries_list.append(is_list(group))
             for string in is_list(group):
@@ -154,7 +141,7 @@ def main(**kwargs):
         print(os.path.basename(__file__) + '\n', file = sys.stderr) #prints script name to std err
         print("Script Arguments" + '\n' + "=================", file = sys.stderr)
         args_dict = vars(args)
-        for option,arg in args_dict.iteritems():
+        for option,arg in args_dict.items():
             print(str(option) + "=" + str(arg), file = sys.stderr) #prints all arguments to std err
         print("\n", file = sys.stderr)
 
@@ -169,16 +156,16 @@ def main(**kwargs):
 
     get_all=True
     if repclass:
-        dict_col(repclass,11,column_list,entries_list,name_list)
+        dict_col(repclass,11,column_list,entries_list,name_list,regex_list)
         get_all=False
         for i in is_list(repclass):
             if i in unwantedClass:
                 unwantedClass.remove(i)
     if family:
-        dict_col(family,12,column_list,entries_list,name_list)
+        dict_col(family,12,column_list,entries_list,name_list,regex_list)
         get_all=False
     if subfamily:
-        dict_col(subfamily,10,column_list,entries_list,name_list)
+        dict_col(subfamily,10,column_list,entries_list,name_list,regex_list)
         get_all=False
     column_dict = dict(zip(column_list,entries_list))
     if repclass or family or subfamily:
@@ -314,7 +301,7 @@ def main(**kwargs):
 
             #######FILTER FOR DESIRED COLUMN ENTRIES ##############
 
-            for key,listvalue in column_dict.iteritems():
+            for key,listvalue in column_dict.items():
                 if any(x in prev.listoflists[int(key)] for x in listvalue):
                     doprint = True
 

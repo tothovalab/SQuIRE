@@ -1,32 +1,16 @@
-#!/bin/env python
+#!/usr/bin/env python
 
 #################### MODULES ###################
-from __future__ import print_function,division
 import sys
 import os
-import errno # error code module
 import os.path
 from datetime import datetime
 import argparse #module that passes command-line arguments into script
 from pyfaidx import Fasta #Pyfasta module flattens fasta data without spaces or headers so fasta doesn't need to be read into memory
-import glob
-import tempfile
-import subprocess as sp
 import re
-from subprocess import Popen, PIPE,STDOUT
 
 
 ###################################################
-def make_dir(path):
-    try:
-        original_umask = os.umask(0)
-        os.makedirs(path, 0770)
-    except OSError as exception:
-        if exception.errno != errno.EEXIST:
-            raise
-    finally:
-        os.umask(original_umask)
-
 def isempty(filepath):
     if os.path.getsize(filepath) == 0:
         raise Exception(filepath + " is empty")
@@ -52,7 +36,8 @@ class gtf(object):
         self.feature = (line[2])
         self.start=int(line[3])
         self.end = int(line[4])
-        self.score=float(line[5])
+        # GTF score is often "." (no score); tolerate it instead of crashing.
+        self.score = float(line[5]) if line[5] not in (".", "") else 0.0
         self.strand = str(line[6])
         self.frame = line[7]
         self.attributes = line[8]
@@ -86,7 +71,7 @@ def main(**kwargs):
         print(os.path.basename(__file__) + '\n', file = sys.stderr) #prints script name to std err
         print("Script Arguments" + '\n' + "=================", file = sys.stderr)
         args_dict = vars(args)
-        for option,arg in args_dict.iteritems():
+        for option,arg in args_dict.items():
             print(str(option) + "=" + str(arg), file = sys.stderr) #prints all arguments to std err
         print("\n", file = sys.stderr)
 
@@ -111,7 +96,7 @@ def main(**kwargs):
     #########CHECK FILE FORMAT ###########
         column_count = len(line)
         if column_count == 1:
-            line=line.split("|")
+            line=line[0].split("|")
             bedline=bed(line)
             chromosome = bedline.chromosome # chr = first tab/first in list
             repstart = bedline.start
@@ -132,13 +117,13 @@ def main(**kwargs):
                 score=bedline.score
                 header = str(chromosome) + ":" + str(repstart) + "-" + str(repstop) + "/" + str(strand )+ "/" + str(name)
             else:
-                gtfline = gtf(chromosome)
+                gtfline = gtf(line)
                 chromosome = gtfline.chromosome # chr = first tab/first in list
-                repstart = gtf.start
+                repstart = gtfline.start
                 repstop = gtfline.end
                 name=gtfline.feature
                 strand = gtfline.strand
-                score=bedline.score
+                score=gtfline.score
                 header = str(chromosome) + ":" + str(repstart) + "-" + str(repstop) + "/" + str(strand )+ "/" + str(name)
 
 

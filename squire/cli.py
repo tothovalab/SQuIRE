@@ -1,30 +1,29 @@
-#!/bin/env python
+#!/usr/bin/env python
 
 #################### MODULES ###################
 import sys
-import os
-import shutil
-import subprocess
-from subprocess import *
-import argparse #module that passes command-line arguments into script
-from pkg_resources import get_distribution
-__version__ = get_distribution("SQuIRE").version
-script_folder=os.path.dirname(os.path.realpath(__file__))
-currentWorkingDirectory = os.getcwd()
-sys.path.append(currentWorkingDirectory)
-sys.path.append(script_folder)
+import argparse  # module that passes command-line arguments into script
+
+try:
+    from importlib.metadata import version, PackageNotFoundError
+except ImportError:  # Python < 3.8 fallback
+    from importlib_metadata import version, PackageNotFoundError
+
+try:
+    __version__ = version("SQuIRE")
+except PackageNotFoundError:
+    from squire import __version__
+
 ## import the processes to be called
-import Build as s1
-import Fetch as s2
-import Clean as s3
-import Map as s4
-import Count as s5
-import Call as s6
-import Draw as s7
-import Seek as s8
+from squire import Build as s1
+from squire import Fetch as s2
+from squire import Clean as s3
+from squire import Map as s4
+from squire import Count as s5
+from squire import Call as s6
+from squire import Draw as s7
+from squire import Seek as s8
 
-
-#from squire import __version__
 ##################################
 
 def main():
@@ -152,13 +151,14 @@ def main():
 
 
     ## parse the args and call the specific program
-    subargs,extra_args = parser.parse_known_args()
-    subargs.func(args = subargs)
+    subargs, extra_args = parser.parse_known_args()
 
-    # print help usage if no arguments are supplied
-    if len(sys.argv)==1 and not ext_args:
+    # print help usage if no subcommand is supplied
+    if not hasattr(subargs, "func"):
         parser.print_help()
         sys.exit(1)
+
+    subargs.func(args=subargs)
 
 if __name__=="__main__":
     main()

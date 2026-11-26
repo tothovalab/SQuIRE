@@ -1,7 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 ############MODULES#########################
-from __future__ import print_function,division
 import sys
 import os
 import errno
@@ -17,7 +16,6 @@ import tempfile
 from collections import defaultdict #for dictionary
 import glob
 import re
-from six import itervalues
 import shutil
 
 def write_Rscript(outfilepath):
@@ -50,25 +48,25 @@ volcano_plot <- function(data,condition1,condition2,threshold){
   top_genes<-head(top_genes,threshold)
   resdata$label <- ifelse(resdata$gene %in% top_genes$gene,resdata$gene,"")
   cols <- c("Nonsignificant" = "darkgrey", "padj < 0.05 & FC > 2" = "#e69f00", "padj < 0.05" = "#56b4e9", "FC > 2" = "#009e73")
-              
+
               # Make a basic ggplot2 object
-              
+
 vol <- ggplot(resdata, aes(x = log2FoldChange, y = -log10(padj), colour = Legend))
 
 # inserting manual colors as per color pallette  with term "scale_colour_manual(values = cols)" below
 
-vol +   
+vol +
   ggtitle(label = "Volcano Plot") +
   geom_point(size = 2.5, alpha = .99, na.rm = T)  +
   geom_text_repel(data=(resdata ), aes(x=resdata$log2FoldChange, y=-log10(padj),label=label),colour="black",point.padding = unit(1.6, "lines"))+
   scale_color_manual(name="Differential Expression",values=cols)+
-  theme_bw(base_size = 14) + 
-  theme(legend.position = "right") + 
-  xlab(bquote(log[2](~.(condition1) / ~.(condition2)))) + 
+  theme_bw(base_size = 14) +
+  theme(legend.position = "right") +
+  xlab(bquote(log[2](~.(condition1) / ~.(condition2)))) +
   ylab(expression(-log[10]("pvalue"))) + # Change Y-Axis label
-  geom_hline(yintercept = -log10(0.05), colour="#990000", linetype="dashed") + geom_vline(xintercept = 1, colour="#990000", linetype="dashed") + geom_vline(xintercept = -1, colour="#990000", linetype="dashed") + 
+  geom_hline(yintercept = -log10(0.05), colour="#990000", linetype="dashed") + geom_vline(xintercept = 1, colour="#990000", linetype="dashed") + geom_vline(xintercept = -1, colour="#990000", linetype="dashed") +
   scale_y_continuous(trans = "log1p",breaks=c(1,10,100,1000))
-            
+
 }
 
 count_filename<-args[1] #count table
@@ -90,6 +88,7 @@ dds <- DESeqDataSetFromMatrix(countData = cts,
                               design = ~ condition)
 
 dds <- DESeq(dds,betaPrior=TRUE,parallel=TRUE, BPPARAM=MulticoreParam(pthreads))
+save(dds, file="dds.RData")
 res <- results(dds,parallel=TRUE, BPPARAM=MulticoreParam(pthreads),contrast=c("condition",condition1,condition2))
 resOrdered <- res[order(res$pvalue),]
 summary(res)
@@ -168,7 +167,7 @@ dev.off()
 
 sampleDists <- dist(t(assay(vsd)))
 sampleDistMatrix <- as.matrix(sampleDists)
-rownames(sampleDistMatrix) <- paste(vsd$condition, vsd$type, sep="-")
+rownames(sampleDistMatrix) <- paste(vsd$condition, colnames(vsd), sep="-")
 colnames(sampleDistMatrix) <- NULL
 colors <- colorRampPalette( rev(brewer.pal(9, "Blues")) )(255)
 
@@ -195,7 +194,7 @@ dev.off()
 metadata(res)$alpha
 metadata(res)$filterThreshold
 pdf("independent_filtering_rejections_all")
-plot(metadata(res)$filterNumRej, 
+plot(metadata(res)$filterNumRej,
      type="b", ylab="number of rejections",
      xlab="quantiles of filter")
 lines(metadata(res)$lo.fit, col="red")

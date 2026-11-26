@@ -1,40 +1,24 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 #################### MODULES ###################
-from __future__ import print_function
 import sys
 import os
-import errno
 import argparse #module that passes command-line arguments into script
-import subprocess
 import glob
-import urllib
-import urllib2
+import urllib.request
 import tarfile
 import gzip
 from datetime import datetime
-import subprocess as sp
 import zipfile
-from urllib2 import urlopen
+from urllib.request import urlopen
 import re
 import shutil
 import tempfile
-import pkg_resources
-import warnings
+from squire.utils import run, run_shell, make_dir
 ###################################################
-def make_dir(path):
-    try:
-        original_umask = os.umask(0)
-        os.makedirs(path, 0770)
-    except OSError as exception:
-        if exception.errno != errno.EEXIST:
-            raise
-    finally:
-        os.umask(original_umask)
-
 def decompress(compressed, decompressed):     #Function for decompressing gzip files
     inF = gzip.open(compressed, 'rb')
-    outF = file(decompressed, 'wb')
+    outF = open(decompressed, 'wb')
     for line in inF:
         outF.write(line)
     outF.close()
@@ -54,46 +38,33 @@ def failed_dl(filepath):          # If the path created by previous steps is emp
                 return False
                 break
 
-def gtf_to_bed(gtf,bed):    
+def gtf_to_bed(gtf,bed):
     #convert gtf to genepred
     genepred=gtf.replace(".gtf",".genepred")
-    gtftogenepredcommand_list = ["gtfToGenePred",gtf,genepred] 
-    gtftogenepredcommand=" ".join(gtftogenepredcommand_list)
-    sp.check_call(["/bin/sh", "-c", gtftogenepredcommand]) 
+    run(["gtfToGenePred",gtf,genepred])
     #convert genepred to bed
-    genepredtobedcommand_list = ["genePredToBed ",genepred,bed] 
-    genepredtobedcommand=" ".join(genepredtobedcommand_list)
-    sp.check_call(["/bin/sh", "-c", genepredtobedcommand])    
+    run(["genePredToBed",genepred,bed])
 
-def genepred_to_bed(genepred,bed,outfolder): 
-    refGene_temp=make_tempfile("refGenebed",outfolder)   
+def genepred_to_bed(genepred,bed,outfolder):
+    refGene_temp=make_tempfile("refGenebed",outfolder)
     #convert genepred to bed
-    genepredtobedcommand_list = ["genePredToBed ",genepred,refGene_temp] 
-    genepredtobedcommand=" ".join(genepredtobedcommand_list)
-    sp.check_call(["/bin/sh", "-c", genepredtobedcommand])    
+    run(["genePredToBed",genepred,refGene_temp])
 
-    sort_commandlist = ["sort","-k1,1", "-k2,2n",genepred,refGene_temp, ">", bed]
-    sort_command = " ".join(sort_commandlist)
-    sp.check_call(["/bin/sh", "-c", sort_command])
+    run(["sort","-k1,1", "-k2,2n",genepred,refGene_temp], stdout=bed)
 
     os.unlink(refGene_temp)
 
-def genepred_to_gtf(genepred,gtf,outfolder):        
+def genepred_to_gtf(genepred,gtf,outfolder):
     refGene_temp=make_tempfile("refGene",outfolder)
     refGene_temp2=make_tempfile("refGene2",outfolder)
     refGene_temp3=make_tempfile("refGene3",outfolder)
 
-    genePredToGtf_commandlist = ["genePredToGtf","file",genepred,refGene_temp]
-    genePredToGtf_command = " ".join(genePredToGtf_commandlist)
-    sp.check_call(["/bin/sh", "-c", genePredToGtf_command])
+    run(["genePredToGtf","file",genepred,refGene_temp])
 
     replace_command_list = ["awk","-v", "OFS='\\t'", """'{ gsub("stdin","hg38_refGene",$2); print $0 }'""", refGene_temp, ">", refGene_temp2]
-    replace_command = " ".join(replace_command_list)
-    sp.check_call(["/bin/sh","-c",replace_command])
+    run_shell(" ".join(replace_command_list))
 
-    sort_commandlist = ["sort","-k1,1", "-k4,4n", refGene_temp2, ">", refGene_temp3]
-    sort_command = " ".join(sort_commandlist)
-    sp.check_call(["/bin/sh", "-c", sort_command])
+    run(["sort","-k1,1", "-k4,4n", refGene_temp2], stdout=refGene_temp3)
 
     fix_gtf(refGene_temp3, gtf)
 
@@ -134,9 +105,7 @@ def fix_gtf(infile,outfile):
 def sort_coord(infile, outfile,chrcol,startcol):
     chrfieldsort = "-k" + str(chrcol) + "," + str(chrcol)
     startfieldsort = "-k" + str(startcol) + "," + str(startcol) + "n"
-    sort_command_list = ["sort",chrfieldsort,startfieldsort, infile, ">", outfile]
-    sort_command = " ".join(sort_command_list)
-    sp.check_call(["/bin/sh", "-c", sort_command])
+    run(["sort",chrfieldsort,startfieldsort, infile], stdout=outfile)
 
 def get_basename(filepath):
         filename = os.path.basename(filepath)
@@ -186,7 +155,7 @@ def main(**kwargs):
         print(os.path.basename(__file__) + '\n', file = sys.stderr) #prints script name to std err
         print("Script Arguments" + '\n' + "=================", file = sys.stderr)  #
         args_dict = vars(args)
-        for option,arg in args_dict.iteritems():
+        for option,arg in args_dict.items():
             print(str(option) + "=" + str(arg), file = sys.stderr) #prints all arguments to std err
         print("\n", file = sys.stderr)
 
@@ -209,26 +178,26 @@ def main(**kwargs):
         #Download chromosome fasta files
 
         chrom_name_compressed = chrom_basename + "chromFa.tar.gz"
-        urllib.urlretrieve(chrom_loc1, filename=chrom_name_compressed)
+        urllib.request.urlretrieve(chrom_loc1, filename=chrom_name_compressed)
         df_fail1=failed_dl(chrom_name_compressed)
         if df_fail1:
             os.unlink(chrom_name_compressed)
             chrom_name_compressed = chrom_basename + "chromFa.tar.gz"
-            urllib.urlretrieve(chrom_loc2, filename=chrom_name_compressed)
+            urllib.request.urlretrieve(chrom_loc2, filename=chrom_name_compressed)
             df_fail2=failed_dl(chrom_name_compressed)
             if df_fail2:
                 os.unlink(chrom_name_compressed)
                 chrom_name_compressed = chrom_basename + ".fa.gz"
-                urllib.urlretrieve(chrom_loc3, filename=chrom_name_compressed)
+                urllib.request.urlretrieve(chrom_loc3, filename=chrom_name_compressed)
                 df_fail3=failed_dl(chrom_name_compressed)
                 if df_fail3:
                     os.unlink(chrom_name_compressed)
                     chrom_name_compressed = outfolder + "/" + "chromFa.zip"
-                    urllib.urlretrieve(chrom_loc4, filename=chrom_name_compressed)
+                    urllib.request.urlretrieve(chrom_loc4, filename=chrom_name_compressed)
                     df_fail4=failed_dl(chrom_name_compressed)
                     if df_fail4:
                         os.unlink(chrom_name_compressed)
-                        raise Exception("Was not able to download chromosome file from UCSC" + "\n", file = sys.stderr)
+                        raise Exception("Was not able to download chromosome file from UCSC")
 
 
         if verbosity:
@@ -300,7 +269,7 @@ def main(**kwargs):
         chrom_info_name = outfolder + "/" + build + "_chromInfo.txt"
         chrom_info_name_compressed = chrom_info_name + ".gz"
         #Downloads Chromosome info file
-        urllib.urlretrieve(chrom_info_loc, filename=chrom_info_name_compressed)
+        urllib.request.urlretrieve(chrom_info_loc, filename=chrom_info_name_compressed)
 
         if verbosity:
             print("Finished Downloading Chrom_info file, Decompressing..." + "\n", file = sys.stderr)
@@ -347,7 +316,7 @@ def main(**kwargs):
                 print("Multiple Repeatmasker files found, Downloading, Decompressing and combining into a single file..." + "\n", file = sys.stderr)
             with open(rmsk_file,'wb') as outfile:
                 for filename in rmsk_list:
-                    remotefile=urllib.urlretrieve(rmsk_loc + filename, filename=outfolder +"/" + filename)
+                    remotefile=urllib.request.urlretrieve(rmsk_loc + filename, filename=outfolder +"/" + filename)
                     if verbosity:
                            print("Downloading Compressed Repeatmasker file" + " " + filename + "\n", file=sys.stderr)
                     newfilename=filename.replace(".gz","")
@@ -368,7 +337,7 @@ def main(**kwargs):
         elif len(rmsk_list) == 1:
             rmsk_list=list(rmsk_list)
             filename=rmsk_list[0]
-            remotefile=urllib.urlretrieve(rmsk_loc + filename, filename=outfolder +"/" + filename)
+            remotefile=urllib.request.urlretrieve(rmsk_loc + filename, filename=outfolder +"/" + filename)
             if verbosity:
                 print("Finished Downloading Repeatmasker file, Decompressing..." + "\n", file = sys.stderr)
             decompress(compressed=outfolder + "/" + filename, decompressed=rmsk_file)
@@ -377,7 +346,7 @@ def main(**kwargs):
                    print("Deleting Compressed Repeatmasker file" + "\n", file=sys.stderr)
                    os.remove(outfolder +"/" + filename)
         elif not rmsk_list:
-            raise Exception("Was not able to download rmsk file from UCSC" + "\n", file = sys.stderr)
+            raise Exception("Was not able to download rmsk file from UCSC")
 
         if verbosity:
             print("Finished with Repeatmasker download step" + "\n", file = sys.stderr)
@@ -392,7 +361,7 @@ def main(**kwargs):
         refGene_name = outfolder + "/" + build + "_refGene.txt"
         refGene_name_compressed = refGene_name + ".gz"
         #Downloads Chromosome info file
-        urllib.urlretrieve(refGene_loc, filename=refGene_name_compressed)
+        urllib.request.urlretrieve(refGene_loc, filename=refGene_name_compressed)
 
         if verbosity:
             print("Finished Downloading refGene file, Decompressing..." + "\n", file = sys.stderr)
@@ -410,9 +379,7 @@ def main(**kwargs):
 
         #remove first column
         refGene_genepred=outfolder + "/" + build + "_refGene.genepred"        
-        removecolumn_commandlist = ["cut","-f2-",refGene_name,">",refGene_genepred]
-        removecolumn_command = " ".join(removecolumn_commandlist)
-        sp.check_call(["/bin/sh", "-c", removecolumn_command])    
+        run(["cut","-f2-",refGene_name], stdout=refGene_genepred)
         os.unlink(refGene_name)
 
         if verbosity:
@@ -435,7 +402,7 @@ def main(**kwargs):
     if index:
         chrom_folder = outfolder + "/" + build + ".chromFa"
         if not os.path.isdir(chrom_folder):
-            raise Exception(str(chrom_folder) +  "not found" + "\n", file = sys.stderr)
+            raise Exception(str(chrom_folder) + " not found")
         fasta_list=find_files(chrom_folder,".fa",1)
         genome_filepath = " ".join(fasta_list)
         index_name = outfolder + "/" + build + "_STAR"
@@ -445,7 +412,9 @@ def main(**kwargs):
         if verbosity:
             print("Building STAR index" + "\n", file = sys.stderr)
             print(STAR_build_command,file=sys.stderr)
-        sp.check_call(["/bin/sh", "-c", STAR_build_command])
+        # "--runMode genomeGenerate" and the space-joined FASTA list rely on
+        # shell word-splitting, so this stays a shell command.
+        run_shell(STAR_build_command)
     ####### STOP TIMING SCRIPT #######################
     if verbosity:
         endTime = datetime.now()

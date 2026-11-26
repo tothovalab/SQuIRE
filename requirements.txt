@@ -1,0 +1,6 @@
+# Python runtime dependencies for SQuIRE (Python 3).
+#
+# Note: SQuIRE also requires external command-line bioinformatics tools that are
+# NOT Python packages and are not installed by pip. See README.md / MODERNIZATION.md:
+#   STAR, samtools, bedtools, stringtie, and (for `squire Call`) R + DESeq2.
+pyfaidx

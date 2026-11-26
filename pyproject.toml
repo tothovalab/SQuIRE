@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "SQuIRE"
+description = "SQuIRE: Software for Quantifying Interspersed Repeat Expression"
+readme = "README.md"
+license = { text = "GPL-3.0-or-later" }
+authors = [
+    { name = "Wan Rou Yang", email = "wyang17@jhmi.edu" },
+]
+requires-python = ">=3.8"
+dynamic = ["version"]
+dependencies = [
+    "pyfaidx",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+    "Environment :: Console",
+    "Intended Audience :: Science/Research",
+    "Natural Language :: English",
+    "Operating System :: POSIX",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+
+[project.urls]
+Homepage = "https://github.com/wyang17/SQuIRE"
+
+[project.scripts]
+squire = "squire.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "squire.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["squire*"]
+
+[tool.setuptools.package-data]
+squire = ["software/*", "call_deseq2.R"]

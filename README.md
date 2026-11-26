@@ -20,6 +20,13 @@ Wan R Yang, Daniel Ardeljan, Clarissa N Pacyna, Lindsay M Payer, Kathleen H Burn
 
 ## Installation ##
 
+> **Note (Python 3 port):** SQuIRE has been ported from Python 2.7 to Python 3
+> (3.8+) and now uses a standard `pyproject.toml`. From a checkout you can install
+> it directly with `pip install .` (or `pip install -e .` for development); this
+> installs the Python dependency (`pyfaidx`). The external tools (STAR, samtools,
+> bedtools, stringtie, R/DESeq2) are still required separately. See
+> [MODERNIZATION.md](MODERNIZATION.md) for the full list of changes and known issues.
+
 SQuIRE is available on [bioconda](https://bioconda.github.io/index.html) and can be installed using [conda](https://anaconda.org/). We suggest running conda with [mamba](https://github.com/mamba-org/mamba) for speedup.
 
 Conda is a package manager that installs and runs packages and their dependencies. Conda also creates virtual environments and allows users to switch between those environments. Mamba is a reimplementation of conda in C++ with faster dependency solving. 
@@ -76,7 +83,7 @@ _*SQuIRE is compatible with the following specific versions of software:_*
 * `stringtie 1.3.3`
 * `DESeq2 1.16.1`
 * `R 3.4.1`
-* `Python 2.7`
+* `Python 3.8+`
 
 _*If installing these software with conda is unsuccessful, we recommend installing these versions with squire Build to ensure compatibility with SQuIRE.*_
   * [squire Build:](#squire-build)

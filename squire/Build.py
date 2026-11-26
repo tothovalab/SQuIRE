@@ -1,40 +1,25 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 #################### MODULES ###################
-from __future__ import print_function
 import sys
 import os
-import errno
 import argparse #module that passes command-line arguments into script
-import subprocess
 import glob
-import urllib
-import urllib2
+import urllib.request
 import tarfile
 import gzip
 from datetime import datetime
-import subprocess as sp
 import zipfile
-from urllib2 import urlopen
+from urllib.request import urlopen
 import re
 import shutil
 import tempfile
-import pkg_resources
 import warnings
+from squire.utils import run, run_shell, make_dir
 ###################################################
-def make_dir(path):
-    try:
-        original_umask = os.umask(0)
-        os.makedirs(path, 0770)
-    except OSError as exception:
-        if exception.errno != errno.EEXIST:
-            raise
-    finally:
-        os.umask(original_umask)
-
 def decompress(compressed, decompressed):     #Function for decompressing gzip files
     inF = gzip.open(compressed, 'rb')
-    outF = file(decompressed, 'wb')
+    outF = open(decompressed, 'wb')
     for line in inF:
         outF.write(line)
     outF.close()
@@ -84,9 +69,7 @@ def fix_gtf(infile,outfile):
 def sort_coord(infile, outfile,chrcol,startcol):
     chrfieldsort = "-k" + str(chrcol) + "," + str(chrcol)
     startfieldsort = "-k" + str(startcol) + "," + str(startcol) + "n"
-    sort_command_list = ["sort",chrfieldsort,startfieldsort, infile, ">", outfile]
-    sort_command = " ".join(sort_command_list)
-    sp.check_call(["/bin/sh", "-c", sort_command])
+    run(["sort",chrfieldsort,startfieldsort, infile], stdout=outfile)
 
 def get_basename(filepath):
         filename = os.path.basename(filepath)
@@ -122,7 +105,7 @@ def main(**kwargs):
         print(os.path.basename(__file__) + '\n', file = sys.stderr) #prints script name to std err
         print("Script Arguments" + '\n' + "=================", file = sys.stderr)  #
         args_dict = vars(args)
-        for option,arg in args_dict.iteritems():
+        for option,arg in args_dict.items():
             print(str(option) + "=" + str(arg), file = sys.stderr) #prints all arguments to std err
         print("\n", file = sys.stderr)
 
@@ -143,18 +126,18 @@ def main(**kwargs):
             if i not in avail_software:
                 warnings.warn(i + " not in available software")
 
-        software_list = [f for f in pkg_resources.resource_listdir('software', '') if any(i in f for i in software)]
+        # Bundled tool archives live in squire/software/ alongside this module.
+        software_folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "software")
+        software_list = [f for f in os.listdir(software_folder) if any(i in f for i in software)]
 
-        software_folder = pkg_resources.resource_filename('software', '')
-
-        homepath = os.path.expanduser('~')
-        bashrcfile = homepath + "/" + ".bashrc"
-        bashprofile_file = homepath + "/" + ".bash_profile"
         outfolder = os.path.abspath(outfolder)
         if verbosity:
             print("Looking for software in" +  str(software_folder) +"..." + "\n", file = sys.stderr)
-        bashrc = open(bashrcfile,'a')
-        bashprofile = open(bashprofile_file,'a')
+        # Rather than silently (and repeatedly) appending to the user's
+        # ~/.bashrc and ~/.bash_profile, collect the PATH entries and write them
+        # to a single sourceable script in the build folder. The user chooses if
+        # and when to add them to their shell.
+        path_entries = []
         for package in software_list:
             package_path = software_folder + "/" + package
             package_file = get_basename(package).replace(".tar","")
@@ -167,26 +150,30 @@ def main(**kwargs):
                 print("Adding permissions for " +  package_file + "and adding to PATH..." + "\n", file = sys.stderr)
             if "bedtools" in package:
                 make_folder = new_package_path + "/" "bedtools2"
-                make_command_list = ["make"]
-                make_command = "".join(make_command_list)
-                sp.check_call(["/bin/sh", "-c", make_command],cwd = make_folder)
+                run(["make"], cwd = make_folder)
                 new_package_path = make_folder + "/" + "bin"
             elif "samtools" in package:
                 make_folder = new_package_path + "/" "samtools-1.1"
-                make_command_list = ["make"]
-                make_command = "".join(make_command_list)
-                sp.check_call(["/bin/sh", "-c", make_command],cwd = make_folder)
+                run(["make"], cwd = make_folder)
                 new_package_path = make_folder
             elif "STAR" in package:
                 new_package_path = new_package_path + "/STAR-2.5.3a/bin/Linux_x86_64"
             elif "stringtie" in package:
                 new_package_path = new_package_path + "/stringtie-1.3.3b.Linux_x86_64"
-            newline = """export PATH='""" + new_package_path + """':$PATH"""
-            bashrc.writelines(newline + "\n")
-            bashprofile.writelines(newline + "\n")
+            path_entries.append(new_package_path)
 
-        bashrc.close()
-        bashprofile.close()
+        paths_file = os.path.join(outfolder, "squire_paths.sh")
+        with open(paths_file, 'w') as pathsout:
+            pathsout.write("#!/bin/sh\n")
+            pathsout.write("# Generated by `squire Build`. Add the SQuIRE tools to your PATH by\n")
+            pathsout.write("# running `source " + paths_file + "` (or add that line to your shell profile).\n")
+            for entry in path_entries:
+                pathsout.write("export PATH='" + entry + "':$PATH\n")
+        print("Wrote PATH settings to " + paths_file + "\n"
+              "To use the installed tools in this and future shells, run:\n"
+              "    source " + paths_file + "\n"
+              "(or add that line to your ~/.bashrc / ~/.bash_profile yourself).",
+              file=sys.stderr)
 
     ####### STOP TIMING SCRIPT #######################
     if verbosity:

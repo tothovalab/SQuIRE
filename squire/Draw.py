@@ -1,24 +1,17 @@
 #!/usr/bin/env python
 
 ############MODULES#########################
-from __future__ import print_function,division
 import sys
 import os
-import errno
 import argparse #module that passes command-line arguments into script
 from datetime import datetime
-import operator #for doing operations on tuple
-from operator import itemgetter
-import subprocess as sp
-from subprocess import Popen, PIPE,STDOUT
-import io
 import tempfile
 #for creating interval from start
 from collections import defaultdict #for dictionary
 import glob
 import re
-from six import itervalues
 import shutil
+from squire.utils import run, run_shell, make_dir
 
 
 def find_file(folder,pattern,base, wildpos):
@@ -54,21 +47,10 @@ def make_tempfile(basename, step, outfolder):
 def filter_files(file_in,file_out, string, column):
     command = "'$" + str(column) + "==" + '"' + string + '"'+ "'"
     pastecommandlist = ["awk", "-v", "OFS='\\t'",command,file_in, ">", file_out]
-    pastecommand = " ".join(pastecommandlist)
-    sp.check_call(["/bin/sh","-c",pastecommand])
+    run_shell(" ".join(pastecommandlist))
 
 def rename_file(oldname,newname):
     shutil.move(oldname, newname)
-
-def make_dir(path):
-    try:
-        original_umask = os.umask(0)
-        os.makedirs(path, 0770)
-    except OSError as exception:
-        if exception.errno != errno.EEXIST:
-            raise
-    finally:
-        os.umask(original_umask)
 
 def get_basename(filepath):
         filename = os.path.basename(filepath)
@@ -78,9 +60,7 @@ def get_basename(filepath):
 def sort_coord(infile, outfile,chrcol,startcol):
     chrfieldsort = "-k" + str(chrcol) + "," + str(chrcol)
     startfieldsort = "-k" + str(startcol) + "," + str(startcol) + "n"
-    sort_command_list = ["sort",chrfieldsort,startfieldsort, infile, ">", outfile]
-    sort_command = " ".join(sort_command_list)
-    sp.check_call(["/bin/sh", "-c", sort_command])
+    run(["sort",chrfieldsort,startfieldsort, infile], stdout=outfile)
     os.unlink(infile)
 
 def bedgraph(infile,strandedness,outfolder,basename,normlib,pthreads,bedgraph_list):
@@ -109,8 +89,7 @@ def bedgraph(infile,strandedness,outfolder,basename,normlib,pthreads,bedgraph_li
     else:
         normalization=["""--outWigNorm""", "RPM"]
     STARcommand_list = ["STAR","""--runMode""","inputAlignmentsFromBAM","""--runThreadN""",str(pthreads)] + inputs + outputs + normalization
-    STARcommand=" ".join(STARcommand_list)
-    sp.check_call(["/bin/sh", "-c", STARcommand])
+    run(STARcommand_list)
 
     if strandedness !=0:
         sort_coord(plus_bedgraph_unique,outfolder + "/" + basename + "_plus_unique.bedgraph",1,2)
@@ -127,9 +106,7 @@ def bedgraph(infile,strandedness,outfolder,basename,normlib,pthreads,bedgraph_li
 def make_bigwig(chrominfo,bedgraph_list):    
     for bedgraph in bedgraph_list:
         outfile=bedgraph + ".bw"
-        igvcommand_list = ["bedGraphToBigWig",bedgraph, chrominfo,outfile] 
-        igvcommand=" ".join(igvcommand_list)
-        sp.check_call(["/bin/sh", "-c", igvcommand])
+        run(["bedGraphToBigWig",bedgraph, chrominfo,outfile])
         
 
 def main(**kwargs):
@@ -169,7 +146,7 @@ def main(**kwargs):
         print(os.path.basename(__file__) + '\n', file = sys.stderr) #prints script name to std err
         print("Script Arguments" + '\n' + "=================", file = sys.stderr)
         args_dict = vars(args)
-        for option,arg in args_dict.iteritems():
+        for option,arg in args_dict.items():
             print(str(option) + "=" + str(arg), file = sys.stderr) #prints all arguments to std err
         print("\n", file = sys.stderr)
     make_dir(outfolder)
